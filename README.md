@@ -40,8 +40,9 @@ imports in seconds into the DJI app, and keeps the map fast and readable.
 
 1. Download the latest ED-269 file from the D-Flight portal.
 2. Open the program and load the downloaded file.
-3. Draw a circle on the map centred on your planned operating area (e.g. 30 km
-   around your home town).
+3. Click the **circle icon** in the drawing toolbar (top-left of the map),
+   then click on the map to place the centre and drag outward to set the radius
+   around your planned operating area (e.g. 30 km around your home town).
 4. Save the resulting `filtered.json` file.
 5. Import `filtered.json` into DJI Fly / DJI GO 4 before heading out.
 
@@ -64,9 +65,11 @@ automatically on load. The filtered output is **always** in ED-318 format.
 3. Opens a **native macOS window** with an embedded interactive Leaflet map
    (no external browser, no HTTP server).
 4. Displays **all** UAS zones on the map, colour-coded by minimum altitude.
-5. The user draws a **circle**; clicking **💾 Save** selects the zones whose
-   **centroid** lies within the geodetic radius and writes the result to
-   `filtered.json` in **ED-318 format**.
+5. The user draws a **circle** by clicking the **circle icon** in the drawing
+   toolbar (top-left of the map), clicking on the map to place the centre,
+   and dragging outward to set the radius. Clicking **💾 Save** then selects the
+   zones whose **centroid** lies within the geodetic radius and writes the result
+   to `filtered.json` in **ED-318 format**.
 6. **🔄 Reset** clears the filter; **❌ Quit** closes the window and exits.
 
 ---
@@ -74,13 +77,27 @@ automatically on load. The filtered output is **always** in ED-318 format.
 ## Requirements
 
 - **macOS 11** (Big Sur) or later — Apple Silicon or Intel.
-- **Xcode command-line tools**:
+- **Xcode command-line tools** — only needed if you want to **recompile** the
+  app from source. The pre-built bundle in `build/` runs without them.
   ```bash
   xcode-select --install
   ```
   Nothing else: the program uses the C standard library, **Cocoa**, and
   **WebKit**, all included with the operating system. The frameworks are linked
   automatically by the Makefile.
+
+---
+
+## Installation (pre-built)
+
+A ready-to-run app bundle is included in the `build/` folder of this repository.
+No compilation required:
+
+1. Download or clone this repository.
+2. Open the `build/` folder.
+3. Drag **UAS Zone Filter.app** to your `/Applications` folder.
+4. Double-click it to launch. On the first run macOS may ask you to confirm
+   opening an app downloaded from the internet — click **Open**.
 
 ---
 
@@ -110,9 +127,10 @@ to launch.
 
 ### Interactive (GUI)
 Double-click the `.app` bundle. The file picker appears → select an ED-269 or
-ED-318 JSON file → the **native window** opens with the map → draw a circle →
-**💾 Save** writes `filtered.json` (ED-318) **in the same folder as the input
-file**.
+ED-318 JSON file → the **native window** opens with the map → click the
+**circle icon** in the top-left toolbar, click to place the centre and drag
+to set the radius → **💾 Save** writes `filtered.json` (ED-318) **in the same
+folder as the input file**.
 
 ### CLI with an explicit file path (skips the file picker)
 Accepts both ED-269 and ED-318:
