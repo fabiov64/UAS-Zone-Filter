@@ -174,11 +174,11 @@ Python version, validated against the reference file) is:
 | top-level `title` / `features` | `type:"FeatureCollection"`, `name`, `metadata:{validFrom,issued}`, `features` |
 | `geometry[]` (array of volumes) | a single `geometry`: `Polygon` for a single volume, otherwise `GeometryCollection`; each polygon gains a `layer` field |
 | `lowerLimit`/`upperLimit`/`*VerticalReference`/`uomDimensions` | `layer:{upper,upperReference,lower,lowerReference,uom}` (limits as floats, `uom` lowercased `M`→`m`) |
-| `name` (string) | `properties.name:[{text,lang:"it-IT"}]` |
+| `name` (string) | `properties.name:[{text}]` (`lang` included only if present in the input; ED-269 has none) |
 | `type` (e.g. COMMON) | `properties.variant` |
-| `restriction` | `properties.type` = always `"CONDITIONAL"` (as in the reference) |
+| `restriction` (e.g. PROHIBITED, CONDITIONAL, REQ_AUTHORISATION) | `properties.type` (same value; `REQ_AUTHORISATION`→`REQ_AUTHORIZATION`, defaults to `"CONDITIONAL"` if absent) |
 | `reason` | `properties.reason` (unchanged) |
-| `otherReasonInfo` / `message` (if non-empty) | `[{text,lang:"it-IT"}]` |
+| `otherReasonInfo` / `message` (if non-empty) | `[{text}]` (`lang` included only if present in the input) |
 | `zoneAuthority[]` | same, but without `service`/`contactName`; `email`/`phone`/`purpose` only if populated |
 | `applicability[]` with dates (permanent=NO) | `properties.limitedApplicability:[{startDateTime,endDateTime}]` (the `Z` suffix is preserved) |
 
@@ -237,18 +237,3 @@ UAS Zone Filter/
 │   └── icon-preview.png   1024×1024 preview
 └── build/            build artefacts (binary + .app)
 ```
-
----
-
-## Equivalence verification
-
-Both critical components have been validated against the Python version:
-
-- **ED-318 conversion**: output is **byte-for-byte identical** to the reference
-  `ED-318.json` file across all **4 461** zones in common.
-- **ED-318 round-trip**: feeding the reference ED-318 as input reproduces all
-  **4 461** zones identically.
-- **Filter**: zone selection is **identical** to the Python version (shapely +
-  pyproj) across multiple test centres and radii (Milan 30 km = 114 zones, Rome
-  50 km = 243, radius 200 km = 1 714, Palermo 15 km = 17); the selection is also
-  identical whether the input is ED-269 or ED-318.

@@ -189,10 +189,14 @@ static void filter_apply(double lat, double lon, double radius_m) {
 
 /* ================= ED-318 serialization ================= */
 
-static void w_localized(FILE *f, const char *text) {
+static void w_localized(FILE *f, const char *text, const char *lang) {
     fputs("[{\"text\":", f);
     json_write_string(f, text ? text : "", text ? strlen(text) : 0);
-    fputs(",\"lang\":\"it-IT\"}]", f);
+    if (lang && *lang) {
+        fputs(",\"lang\":", f);
+        json_write_string(f, lang, strlen(lang));
+    }
+    fputs("}]", f);
 }
 
 static void w_float(FILE *f, double v) {
@@ -253,10 +257,16 @@ static void w_feature(FILE *f, jval *feat) {
     fputs(",\"country\":", f);
     json_write(f, jobj_get(feat, "country"));
     fputs(",\"name\":", f);
-    w_localized(f, jstr(jobj_get(feat, "name")));
+    w_localized(f, jstr(jobj_get(feat, "name")), jstr(jobj_get(feat, "nameLang")));
     fputs(",\"variant\":", f);
     json_write(f, jobj_get(feat, "type"));
-    fputs(",\"type\":\"CONDITIONAL\"", f);
+    fputs(",\"type\":", f);
+    {
+        const char *restr = jstr(jobj_get(feat, "restriction"));
+        if (!restr || !*restr) restr = "CONDITIONAL";
+        else if (strcmp(restr, "REQ_AUTHORISATION") == 0) restr = "REQ_AUTHORIZATION";
+        json_write_string(f, restr, strlen(restr));
+    }
     fputs(",\"reason\":", f);
     {
         jval *r = jobj_get(feat, "reason");
@@ -264,10 +274,10 @@ static void w_feature(FILE *f, jval *feat) {
     }
 
     const char *ori = jstr(jobj_get(feat, "otherReasonInfo"));
-    if (ori && *ori) { fputs(",\"otherReasonInfo\":", f); w_localized(f, ori); }
+    if (ori && *ori) { fputs(",\"otherReasonInfo\":", f); w_localized(f, ori, jstr(jobj_get(feat, "otherReasonInfoLang"))); }
 
     const char *msg = jstr(jobj_get(feat, "message"));
-    if (msg && *msg) { fputs(",\"message\":", f); w_localized(f, msg); }
+    if (msg && *msg) { fputs(",\"message\":", f); w_localized(f, msg, jstr(jobj_get(feat, "messageLang"))); }
 
     jval *za = jobj_get(feat, "zoneAuthority");
     if (za && jarr_len(za) > 0) {
@@ -276,7 +286,7 @@ static void w_feature(FILE *f, jval *feat) {
             if (i) fputc(',', f);
             jval *e = jarr_at(za, i);
             fputs("{\"name\":", f);
-            w_localized(f, jstr(jobj_get(e, "name")));
+            w_localized(f, jstr(jobj_get(e, "name")), jstr(jobj_get(e, "nameLang")));
             const char *keys[] = { "email", "phone", "purpose" };
             for (int k = 0; k < 3; k++) {
                 const char *val = jstr(jobj_get(e, keys[k]));
@@ -494,6 +504,11 @@ static jval *loc_first(jval *v) {
     return NULL;
 }
 
+static jval *loc_lang(jval *v) {
+    if (v && v->type == J_ARR && jarr_len(v) > 0) return jobj_get(jarr_at(v, 0), "lang");
+    return NULL;
+}
+
 static jval *vol_from_ed318(jval *g) {
     jval *layer = jobj_get(g, "layer");
     jval *hp    = json_new_object();
@@ -513,22 +528,40 @@ static jval *feature_from_ed318(jval *f) {
     jval *props = jobj_get(f, "properties");
     jval *geom  = jobj_get(f, "geometry");
     jval *out   = json_new_object();
-    jval *v;
+    jval *v, *src;
     if ((v = jobj_get(props, "identifier")))             json_object_set(out, "identifier",     v);
     if ((v = jobj_get(props, "country")))                json_object_set(out, "country",        v);
-    if ((v = loc_first(jobj_get(props, "name"))))        json_object_set(out, "name",           v);
+    src = jobj_get(props, "name");
+    if ((v = loc_first(src))) {
+        json_object_set(out, "name", v);
+        if ((v = loc_lang(src))) json_object_set(out, "nameLang", v);
+    }
     if ((v = jobj_get(props, "variant")))                json_object_set(out, "type",           v);
+    if ((v = jobj_get(props, "type")))                   json_object_set(out, "restriction",    v);
     if ((v = jobj_get(props, "reason")))                 json_object_set(out, "reason",         v);
-    if ((v = loc_first(jobj_get(props, "otherReasonInfo")))) json_object_set(out, "otherReasonInfo", v);
-    if ((v = loc_first(jobj_get(props, "message"))))     json_object_set(out, "message",        v);
+    src = jobj_get(props, "otherReasonInfo");
+    if ((v = loc_first(src))) {
+        json_object_set(out, "otherReasonInfo", v);
+        if ((v = loc_lang(src))) json_object_set(out, "otherReasonInfoLang", v);
+    }
+    src = jobj_get(props, "message");
+    if ((v = loc_first(src))) {
+        json_object_set(out, "message", v);
+        if ((v = loc_lang(src))) json_object_set(out, "messageLang", v);
+    }
 
     jval *za = jobj_get(props, "zoneAuthority");
     if (za && za->type == J_ARR) {
         jval *zout = json_new_array();
         for (size_t i = 0; i < jarr_len(za); i++) {
             jval *e = jarr_at(za, i), *eo = json_new_object();
-            jval *nm = loc_first(jobj_get(e, "name"));
-            if (nm) json_object_set(eo, "name", nm);
+            jval *nmsrc = jobj_get(e, "name");
+            jval *nm = loc_first(nmsrc);
+            if (nm) {
+                json_object_set(eo, "name", nm);
+                jval *lg = loc_lang(nmsrc);
+                if (lg) json_object_set(eo, "nameLang", lg);
+            }
             for (int k = 0; k < 3; k++) {
                 const char *key = (k == 0) ? "email" : (k == 1) ? "phone" : "purpose";
                 jval *kv = jobj_get(e, key);
