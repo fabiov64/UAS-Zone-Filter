@@ -1,4 +1,4 @@
-# UAS Zone Filter — native macOS app
+# UAS Zone Filter — native macOS & Windows app
 
 ## Why this program exists
 
@@ -57,13 +57,15 @@ automatically on load. The filtered output is **always** in ED-318 format.
 
 ## What it does
 
-1. Opens the **native macOS file picker** to select an ED-269 or ED-318 JSON file.
+1. Opens a **native file picker** to select an ED-269 or ED-318 JSON file
+   (Cocoa `NSOpenPanel` on macOS; Win32 `GetOpenFileName` on Windows).
 2. **Automatically detects the format** (ED-318 is a GeoJSON `FeatureCollection`
    with a `properties` object; ED-269 has fields at the top level) and, if ED-318,
    normalises it internally so that all subsequent steps are identical for both
    formats.
-3. Opens a **native macOS window** with an embedded interactive Leaflet map
-   (no external browser, no HTTP server).
+3. Opens a **native window** with an embedded interactive Leaflet map
+   (no external browser, no HTTP server) — Cocoa/WKWebView on macOS,
+   Win32/WebView2 on Windows.
 4. Displays **all** UAS zones on the map, colour-coded by minimum altitude.
 5. The user draws a **circle** by clicking the **circle icon** in the drawing
    toolbar (top-left of the map), clicking on the map to place the centre,
@@ -76,9 +78,10 @@ automatically on load. The filtered output is **always** in ED-318 format.
 
 ## Requirements
 
+### macOS
 - **macOS 11** (Big Sur) or later — Apple Silicon or Intel.
 - **Xcode command-line tools** — only needed if you want to **recompile** the
-  app from source. The pre-built bundle in `build/` runs without them.
+  app from source. The pre-built bundle in `build_MacOS/` runs without them.
   ```bash
   xcode-select --install
   ```
@@ -86,25 +89,51 @@ automatically on load. The filtered output is **always** in ED-318 format.
   **WebKit**, all included with the operating system. The frameworks are linked
   automatically by the Makefile.
 
+### Windows 11 (x64 and ARM64)
+- **Windows 11** — the **Microsoft Edge WebView2 Runtime** needed at run time
+  ships with Windows 11, so end users install nothing extra.
+- To **build** from source, see
+  [Building on Windows 11](#building-on-windows-11) below for the full list of
+  (all free) development components.
+
 ---
 
 ## Installation (pre-built)
 
-A ready-to-run app bundle is included in the `build/` folder of this repository.
-No compilation required:
+Pre-built binaries are included in this repository — no compilation required.
+
+### macOS
 
 1. Download or clone this repository.
-2. Open the `build/` folder.
+2. Open the `build_MacOS/` folder.
 3. Drag **UAS Zone Filter.app** to your `/Applications` folder.
 4. Double-click it to launch. On the first run macOS may ask you to confirm
    opening an app downloaded from the internet — click **Open**.
 
+### Windows
+
+Pre-built executables are available for both x64 and ARM64:
+
+| Folder | Target |
+|---|---|
+| `build_Win_x64/UASZoneFilter.exe` | 64-bit Intel / AMD (most PCs) |
+| `build_Win_ARM64/UASZoneFilter.exe` | ARM64 (e.g. Snapdragon X, Surface Pro X) |
+
+1. Download or clone this repository.
+2. Open the folder matching your architecture (`build_Win_x64` or `build_Win_ARM64`).
+3. Double-click **UASZoneFilter.exe** to launch. No installation needed.
+
+> The **Microsoft Edge WebView2 Runtime** is required at run time. It ships
+> pre-installed with Windows 11, so most users need nothing extra. On older
+> Windows versions download it from the
+> [Microsoft WebView2 page](https://developer.microsoft.com/microsoft-edge/webview2/).
+
 ---
 
-## Building and running
+## Building and running (macOS)
 
 ```bash
-make          # produces "build/UAS Zone Filter.app" (launchable .app bundle)
+make          # produces "build_MacOS/UAS Zone Filter.app" (launchable .app bundle)
 make run      # build and launch the app
 ```
 
@@ -114,45 +143,157 @@ Available targets:
 |----------------|-----------------------------------------------------------------|
 | `make`         | Compile and assemble the `.app` bundle (default).              |
 | `make run`     | Compile and launch the app.                                     |
-| `make bin`     | Compile the CLI binary only (`build/uaszonefilter`).           |
+| `make bin`     | Compile the CLI binary only (`build_MacOS/uaszonefilter`).     |
 | `make convert` | Headless ED-269 → ED-318 conversion (see below).               |
-| `make clean`   | Remove `build/`.                                               |
+| `make clean`   | Remove `build_MacOS/`.                                         |
 
-The finished app is at `build/UAS Zone Filter.app`: **double-click it in Finder**
-to launch.
+The finished app is at `build_MacOS/UAS Zone Filter.app`: **double-click it in
+Finder** to launch.
+
+---
+
+## Building on Windows 11
+
+The Windows front-end ([`main_win.cpp`](main_win.cpp)) uses **Win32** for the
+window and **Microsoft Edge WebView2** to host the same Leaflet map used on
+macOS. All non-UI logic is shared with macOS through the portable core
+([`core.c`](core.c) / [`core.h`](core.h)) — only the window layer differs.
+
+The build targets both **x64** and **ARM64**. You can develop on Windows 11 ARM
+and produce either (or both) architectures.
+
+### Components to install (all free)
+
+| Component | What / where | Notes |
+|---|---|---|
+| **Visual Studio 2022 or 2027 Community** | [visualstudio.microsoft.com](https://visualstudio.microsoft.com/) | Free. During install select the **”Desktop development with C++”** workload. |
+| ↳ *MSVC build tools (x64/x86)* | VS Installer component | Included in the C++ workload; builds the x64 target. |
+| ↳ *MSVC — ARM64/ARM64EC build tools* | VS Installer → *Individual components* | **Add manually**; required for the ARM64 target. |
+| ↳ *Windows 11 SDK* | VS Installer component | Included in the C++ workload (Win32 + headers). |
+| ↳ *C++ CMake tools for Windows* | VS Installer component | Provides CMake + Ninja integrated with VS. |
+| **CMake ≥ 3.21** | Bundled with VS (above), or [cmake.org](https://cmake.org/download/) | Needed for the `file(ARCHIVE_EXTRACT)` SDK step. |
+| **WebView2 SDK** | NuGet `Microsoft.Web.WebView2` | **Fetched automatically** by CMake; no manual step (see below). |
+| **WebView2 Runtime (Evergreen)** | Preinstalled on Windows 11 | Needed only at **run time**. On older Windows get it from the [Microsoft download page](https://developer.microsoft.com/microsoft-edge/webview2/). |
+| **Git for Windows** *(optional)* | [git-scm.com](https://git-scm.com/download/win) | To clone the repository. |
+
+> **Alternative without Visual Studio**: install **Build Tools for Visual Studio
+> 2022** or **2027** (the command-line-only package, also free) with the same C++ /
+> ARM64 / Windows SDK components, plus a standalone **CMake**. Everything below
+> works from a *Developer Command Prompt / PowerShell for VS*.
+
+### WebView2 SDK acquisition
+
+The CMake build downloads the `Microsoft.Web.WebView2` NuGet package
+automatically and links the **static** loader (`WebView2LoaderStatic.lib`), so
+the resulting `.exe` needs no extra DLL. If the build machine has no internet
+access, download the package once and point CMake at the extracted folder:
+
+```powershell
+# the .nupkg is a .zip — extract it anywhere, then:
+cmake -S . -B build_Win_x64 -A x64 -DWEBVIEW2_SDK_DIR=C:/path/to/extracted/webview2
+```
+
+You can also pin a specific SDK version with `-DWEBVIEW2_VERSION=1.0.2792.45`.
+
+### Build commands
+
+Open a **Developer PowerShell for VS 2022** (or VS 2027) in the project folder.
+
+**x64 — Visual Studio 2022:**
+```powershell
+cmake -S . -B build_Win_x64 -G "Visual Studio 17 2022" -A x64
+cmake --build build_Win_x64 --config Release
+# -> build_Win_x64\Release\UASZoneFilter.exe
+```
+
+**x64 — Visual Studio 2027:**
+```powershell
+cmake -S . -B build_Win_x64 -G "Visual Studio 18 2027" -A x64
+cmake --build build_Win_x64 --config Release
+# -> build_Win_x64\Release\UASZoneFilter.exe
+```
+
+**ARM64 — Visual Studio 2022:**
+```powershell
+cmake -S . -B build_Win_ARM64 -G "Visual Studio 17 2022" -A ARM64
+cmake --build build_Win_ARM64 --config Release
+# -> build_Win_ARM64\Release\UASZoneFilter.exe
+```
+
+**ARM64 — Visual Studio 2027:**
+```powershell
+cmake -S . -B build_Win_ARM64 -G "Visual Studio 18 2027" -A ARM64
+cmake --build build_Win_ARM64 --config Release
+# -> build_Win_ARM64\Release\UASZoneFilter.exe
+```
+
+The headless modes work the same as on macOS, from a terminal:
+```powershell
+.\UASZoneFilter.exe --convert input.json output_ED318.json
+.\UASZoneFilter.exe --filter zones.json <lat> <lon> <radius_m>
+```
 
 ---
 
 ## Usage
 
 ### Interactive (GUI)
-Double-click the `.app` bundle. The file picker appears → select an ED-269 or
-ED-318 JSON file → the **native window** opens with the map → click the
-**circle icon** in the top-left toolbar, click to place the centre and drag
-to set the radius → **💾 Save** writes `filtered.json` (ED-318) **in the same
-folder as the input file**.
+
+**macOS**: Double-click **UAS Zone Filter.app** (in `build_MacOS/` or `/Applications`).
+
+**Windows**: Double-click **UASZoneFilter.exe** (in `build_Win_x64\` or `build_Win_ARM64\`).
+
+On both platforms the native file picker appears → select an ED-269 or ED-318
+JSON file → the window opens with the map → click the **circle icon** in the
+top-left toolbar, click to place the centre and drag to set the radius →
+**💾 Save** writes `filtered.json` (ED-318) **in the same folder as the input file**.
 
 ### CLI with an explicit file path (skips the file picker)
+
 Accepts both ED-269 and ED-318:
+
+**macOS:**
 ```bash
-./build/uaszonefilter path/to/zones_ED269.json
-./build/uaszonefilter path/to/zones_ED318.json
+./build_MacOS/uaszonefilter path/to/zones_ED269.json
+./build_MacOS/uaszonefilter path/to/zones_ED318.json
+```
+
+**Windows:**
+```powershell
+.\build_Win_x64\UASZoneFilter.exe path\to\zones_ED269.json
+.\build_Win_x64\UASZoneFilter.exe path\to\zones_ED318.json
 ```
 
 ### Headless conversion to ED-318 (no GUI)
+
 Input can be ED-269 or ED-318 (ED-318 → ED-318 acts as a round-trip /
 normalisation pass):
+
+**macOS:**
 ```bash
-./build/uaszonefilter --convert input.json output_ED318.json
+./build_MacOS/uaszonefilter --convert input.json output_ED318.json
 # or:
 make convert IN=../ED-269.json OUT=/tmp/out.json
 ```
 
+**Windows:**
+```powershell
+.\build_Win_x64\UASZoneFilter.exe --convert input.json output_ED318.json
+```
+
 ### Filter test (diagnostics)
+
 Prints the identifiers of zones selected for a given circle (input can be ED-269
 or ED-318):
+
+**macOS:**
 ```bash
-./build/uaszonefilter --filter zones.json <lat> <lon> <radius_m>
+./build_MacOS/uaszonefilter --filter zones.json <lat> <lon> <radius_m>
+```
+
+**Windows:**
+```powershell
+.\build_Win_x64\UASZoneFilter.exe --filter zones.json <lat> <lon> <radius_m>
 ```
 
 ---
@@ -186,9 +327,12 @@ Python version, validated against the reference file) is:
 
 ## Technical notes
 
-- **Native window**: the Leaflet map is hosted in a `WKWebView` inside a Cocoa
-  `NSWindow`. The HTML buttons communicate with native code via
-  `window.webkit.messageHandlers.*`, with no HTTP server and no external browser.
+- **Native window**: the Leaflet map is hosted in a system WebView inside a
+  native window — a `WKWebView` in a Cocoa `NSWindow` on macOS, and an Edge
+  **WebView2** in a Win32 window on Windows. No HTTP server, no external
+  browser. The HTML buttons talk to native code through a small `uasPost()`
+  bridge that uses `window.webkit.messageHandlers.*` on macOS and
+  `window.chrome.webview.postMessage(...)` on Windows.
 - **Geodetic distance**: Vincenty inverse formula on the WGS-84 ellipsoid.
   Matches `pyproj.Geod(ellps="WGS84").inv()` to sub-millimetre accuracy at
   these ranges.
@@ -225,15 +369,21 @@ still runs normally from Finder).
 
 ```
 UAS Zone Filter/
-├── main.m            app logic: file picker, Cocoa/WKWebView window,
-│                     filter, ED-318 conversion, map generation
-├── json.c / json.h   hand-written JSON parser and serialiser
-├── Info.plist        .app bundle manifest
-├── Makefile          binary build and .app assembly
-├── AppIcon.icns      app icon
+├── core.c / core.h    portable logic (no UI): geodesy, filter,
+│                      ED-318 conversion, Leaflet map generation
+├── main.m             macOS front-end: file picker, Cocoa/WKWebView window
+├── main_win.cpp       Windows front-end: Win32 window + WebView2
+├── app.manifest       Windows manifest (UTF-8 code page, DPI awareness)
+├── json.c / json.h    hand-written JSON parser and serialiser
+├── Info.plist         macOS .app bundle manifest
+├── Makefile           macOS binary build and .app assembly
+├── CMakeLists.txt     cross-platform build (Windows x64/ARM64, macOS)
+├── AppIcon.icns       app icon (macOS)
 ├── icon/
 │   ├── make_icon.py  icon generator (numpy + stdlib PNG)
 │   ├── AppIcon.iconset/   PNGs at all required sizes (16→1024, with @2x)
 │   └── icon-preview.png   1024×1024 preview
-└── build/            build artefacts (binary + .app)
+├── build_MacOS/       macOS build output (binary + .app)
+├── build_Win_x64/     Windows x64 build output (.exe)
+└── build_Win_ARM64/   Windows ARM64 build output (.exe)
 ```

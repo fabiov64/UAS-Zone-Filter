@@ -3,6 +3,11 @@
 #include <string.h>
 #include <setjmp.h>
 
+/* MSVC exposes POSIX strdup as _strdup. */
+#ifdef _WIN32
+#define strdup _strdup
+#endif
+
 /* ---- parser ---- */
 
 typedef struct {

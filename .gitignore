@@ -1,0 +1,32 @@
+# Old build location (replaced by build_MacOS/)
+build/
+
+# CMake build trees (exclude contents but not the directory itself,
+# so the negation rules below can un-exclude the pre-built .exe)
+build_Win_x64/*
+build_Win_ARM64/*
+build-*/
+cmake-build-*/
+out/
+
+# Downloaded WebView2 SDK (fetched by CMake) and NuGet packages
+_webview2/
+packages/
+
+# Visual Studio / MSVC intermediate files
+.vs/
+*.user
+*.obj
+*.exe
+*.pdb
+*.ilk
+*.exp
+*.lib
+
+# Pre-built executables to include in the repository
+# (these rules must come after *.exe to take effect)
+!build_Win_x64/UASZoneFilter.exe
+!build_Win_ARM64/UASZoneFilter.exe
+
+# misc
+.DS_Store

@@ -3,7 +3,7 @@
 # tools (clang). No third-party libraries required.
 # Requires macOS 11+ (uses Cocoa + WebKit for the native window).
 #
-#   make           build the .app bundle (build/UAS Zone Filter.app)
+#   make           build the .app bundle (build_MacOS/UAS Zone Filter.app)
 #   make run       build and launch it
 #   make bin       build just the command-line binary
 #   make convert   build and run a headless ED-269 -> ED-318 conversion
@@ -13,12 +13,12 @@
 CC      := clang
 CFLAGS  := -O2 -Wall -Wextra -std=gnu11 -fobjc-arc
 LDFLAGS := -framework Cocoa -framework WebKit
-SRC     := main.m json.c
-HDR     := json.h
+SRC     := main.m json.c core.c
+HDR     := json.h core.h
 
 APP_NAME := UAS Zone Filter
 BIN_NAME := uaszonefilter
-BUILD    := build
+BUILD    := build_MacOS
 BIN      := $(BUILD)/$(BIN_NAME)
 APPDIR   := $(BUILD)/$(APP_NAME).app
 
