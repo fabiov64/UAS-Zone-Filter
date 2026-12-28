@@ -454,7 +454,7 @@ char *build_map_html(size_t *out_len) {
 "  #map{position:relative;width:100%;height:100vh;}\n"
 "  #uasbar{position:absolute;top:10px;left:10px;z-index:9999;display:flex;gap:10px;}\n"
 "  .uasbtn{background:white;padding:6px 10px;border:1px solid gray;cursor:pointer;"
-"font-weight:bold;white-space:nowrap;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.3);}\n"
+"font-family:Arial,sans-serif;font-weight:bold;white-space:nowrap;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.3);}\n"
 "  .uasbtn:hover{background:#f0f0f0;}\n"
 "  .leaflet-top.leaflet-left{margin-top:52px;}\n"
 "</style></head><body>\n"
