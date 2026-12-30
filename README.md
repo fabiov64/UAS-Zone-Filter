@@ -106,9 +106,17 @@ Pre-built binaries are included in this repository — no compilation required.
 
 1. Download or clone this repository.
 2. Open the `build_MacOS/` folder.
-3. Drag **UAS Zone Filter.app** to your `/Applications` folder.
-4. Double-click it to launch. On the first run macOS may ask you to confirm
+3. Open the **UAS Zone Filter.dmg** file
+4. Drag **UAS Zone Filter.app** to your `/Applications` folder.
+5. Double-click it to launch. On the first run macOS may ask you to confirm
    opening an app downloaded from the internet — click **Open**.
+
+If the application is blocked, please open a terminal window, go to the /Application and run the command:
+
+```bash
+sudo xattr -rc UAS\ Zone\ Filter.app/
+```
+and provide the password when asked. After that, you should be able to run the application.
 
 ### Windows
 
