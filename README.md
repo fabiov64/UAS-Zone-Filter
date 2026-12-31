@@ -1,5 +1,7 @@
 # UAS Zone Filter — native macOS & Windows app
 
+![icon preview](icon/AppIcon.iconset/icon_256x256.png)
+
 ## Why this program exists
 
 **D-Flight** (the Italian drone airspace-management portal, operated by ENAV)
@@ -50,10 +52,6 @@ imports in seconds into the DJI app, and keeps the map fast and readable.
 
 The app accepts both **ED-269** and **ED-318** input files: the format is detected
 automatically on load. The filtered output is **always** in ED-318 format.
-
-![icon preview](icon/icon-preview.png)
-
----
 
 ## What it does
 
