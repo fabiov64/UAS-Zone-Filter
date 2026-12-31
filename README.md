@@ -391,7 +391,7 @@ UAS Zone Filter/
 │   ├── make_icon.py  icon generator (numpy + stdlib PNG)
 │   ├── AppIcon.iconset/   PNGs at all required sizes (16→1024, with @2x)
 │   └── icon-preview.png   1024×1024 preview
-├── build_MacOS/       macOS build output (binary + .app)
+├── build_MacOS/       macOS build output (binary + .dmg)
 ├── build_Win_x64/     Windows x64 build output (.exe)
 └── build_Win_ARM64/   Windows ARM64 build output (.exe)
 ```
