@@ -100,6 +100,7 @@ size_t        *g_sel      = NULL;
 size_t         g_nsel     = 0;
 static char    g_input_dir[4096]  = ".";
 char           g_base_title[900]  = "";
+static jval   *g_metadata = NULL;   /* original ED-318 header metadata, re-emitted verbatim */
 
 /* ================= geodesy ================= */
 
@@ -166,6 +167,17 @@ static int geom_centroid(const jval *hp, double *cx, double *cy, double *area) {
     const jval *coords = jobj_get(hp, "coordinates");
     if (!type || !coords) return 0;
     double A = 0, Mx = 0, My = 0;
+    if (strcmp(type, "Point") == 0) {
+        if (jarr_len(coords) < 2) return 0;
+        *cx = jnum(jarr_at(coords, 0));
+        *cy = jnum(jarr_at(coords, 1));
+        double r = 0;
+        const jval *ext = jobj_get(hp, "extent");
+        if (ext) r = jnum(jobj_get(ext, "radius"));
+        double rdeg = r / 111320.0;          /* metres -> degrees (approx) */
+        *area = M_PI * rdeg * rdeg;
+        return 1;
+    }
     if (strcmp(type, "Polygon") == 0) {
         for (size_t r = 0; r < jarr_len(coords); r++)
             ring_accum(jarr_at(coords, r), &A, &Mx, &My);
@@ -193,6 +205,35 @@ static const char *get_color(double lower, const char *vref) {
     if (lower == 45) return "yellow";
     if (lower == 60) return "lightblue";
     return "purple";
+}
+
+/* Case-insensitive ASCII string equality. */
+static int ci_eq(const char *a, const char *b) {
+    for (; *a && *b; a++, b++) {
+        char ca = (*a >= 'A' && *a <= 'Z') ? (char)(*a + 32) : *a;
+        char cb = (*b >= 'A' && *b <= 'Z') ? (char)(*b + 32) : *b;
+        if (ca != cb) return 0;
+    }
+    return *a == *b;
+}
+
+/* Maps a source colour from the ED-318 file (extendedProperties.dflight.color)
+ * to a CSS colour Leaflet understands. Known D-Flight Italian names are
+ * translated; any other non-empty value is passed through unchanged so hex
+ * ("#rrggbb") and English/CSS names also work. Returns NULL when no colour is
+ * given, so the caller falls back to the get_color() rules. */
+static const char *map_source_color(const char *s) {
+    if (!s || !*s) return NULL;
+    static const struct { const char *name; const char *css; } tbl[] = {
+        { "rosso", "red" },       { "arancione", "orange" }, { "arancio", "orange" },
+        { "giallo", "yellow" },   { "verde", "green" },      { "azzurro", "lightblue" },
+        { "celeste", "lightblue" },{ "blu", "blue" },        { "viola", "purple" },
+        { "rosa", "pink" },       { "grigio", "gray" },      { "nero", "black" },
+        { "bianco", "white" },    { "marrone", "brown" },
+    };
+    for (size_t i = 0; i < sizeof tbl / sizeof tbl[0]; i++)
+        if (ci_eq(s, tbl[i].name)) return tbl[i].css;
+    return s;   /* already a CSS colour (hex or English name) */
 }
 
 /* ================= iteration over the displayed feature set ================= */
@@ -265,6 +306,8 @@ static void w_geom(FILE *f, jval *vol) {
     json_write(f, jobj_get(hp, "type"));
     fputs(",\"coordinates\":", f);
     json_write(f, jobj_get(hp, "coordinates"));
+    jval *ext = jobj_get(hp, "extent");
+    if (ext) { fputs(",\"extent\":", f); json_write(f, ext); }
     fputs(",\"layer\":{\"upper\":", f);
     w_float(f, jnum(jobj_get(vol, "upperLimit")));
     fputs(",\"upperReference\":", f);
@@ -324,15 +367,30 @@ static void w_feature(FILE *f, jval *feat) {
         for (size_t i = 0; i < jarr_len(za); i++) {
             if (i) fputc(',', f);
             jval *e = jarr_at(za, i);
-            fputs("{\"name\":", f);
-            w_localized(f, jstr(jobj_get(e, "name")), jstr(jobj_get(e, "nameLang")));
-            const char *keys[] = { "email", "phone", "purpose" };
-            for (int k = 0; k < 3; k++) {
+            fputc('{', f);
+            int firstk = 1;
+            const char *nm = jstr(jobj_get(e, "name"));
+            if (nm && *nm) {
+                fputs("\"name\":", f);
+                w_localized(f, nm, jstr(jobj_get(e, "nameLang")));
+                firstk = 0;
+            }
+            const char *keys[] = { "email", "phone", "purpose", "siteURL" };
+            for (int k = 0; k < 4; k++) {
                 const char *val = jstr(jobj_get(e, keys[k]));
                 if (val && *val) {
-                    fprintf(f, ",\"%s\":", keys[k]);
+                    if (!firstk) fputc(',', f);
+                    firstk = 0;
+                    fprintf(f, "\"%s\":", keys[k]);
                     json_write_string(f, val, strlen(val));
                 }
+            }
+            jval *svc = jobj_get(e, "service");
+            if (svc) {
+                if (!firstk) fputc(',', f);
+                firstk = 0;
+                fputs("\"service\":", f);
+                json_write(f, svc);
             }
             fputc('}', f);
         }
@@ -362,6 +420,10 @@ static void w_feature(FILE *f, jval *feat) {
         }
         fputc(']', f);
     }
+    jval *ds = jobj_get(feat, "dataSource");
+    if (ds) { fputs(",\"dataSource\":", f); json_write(f, ds); }
+    jval *ep = jobj_get(feat, "extendedProperties");
+    if (ep) { fputs(",\"extendedProperties\":", f); json_write(f, ep); }
     fputs("}}", f);
 }
 
@@ -374,7 +436,13 @@ void write_ed318(FILE *f, const char *name, int use_sel) {
 
     fputs("{\"type\":\"FeatureCollection\",\"name\":", f);
     json_write_string(f, name, strlen(name));
-    fprintf(f, ",\"metadata\":{\"validFrom\":\"%s\",\"issued\":\"%s\"},\"features\":[", ts, ts);
+    if (g_metadata) {
+        fputs(",\"metadata\":", f);
+        json_write(f, g_metadata);
+    } else {
+        fprintf(f, ",\"metadata\":{\"validFrom\":\"%s\",\"issued\":\"%s\"}", ts, ts);
+    }
+    fputs(",\"features\":[", f);
 
     size_t n = use_sel ? g_nsel : jarr_len(g_features);
     for (size_t i = 0; i < n; i++) {
@@ -391,7 +459,7 @@ int write_filtered_file(void) {
     FILE *f = fopen(path, "wb");
     if (!f) return 0;
     char name[1024];
-    if (g_base_title[0]) snprintf(name, sizeof name, "%s - cropped", g_base_title);
+    if (g_base_title[0]) snprintf(name, sizeof name, "%s - filtered", g_base_title);
     else snprintf(name, sizeof name, "UAS GeoZones (ED-318)");
     write_ed318(f, name, 1);
     fclose(f);
@@ -400,7 +468,7 @@ int write_filtered_file(void) {
 
 /* ================= map HTML ================= */
 
-typedef struct { jval *geom; double lower; const char *vref; const char *name; const char *color; } zone_t;
+typedef struct { jval *geom; double lower; const char *vref; const char *name; const char *color; double radius; } zone_t;
 
 static int zone_cmp(const void *a, const void *b) {
     double la = ((const zone_t *)a)->lower, lb = ((const zone_t *)b)->lower;
@@ -418,6 +486,9 @@ char *build_map_html(size_t *out_len) {
     for (size_t i = 0; i < nd; i++) {
         jval *feat = display_at(i);
         const char *name = jstr(jobj_get(feat, "name"));
+        jval *ep  = jobj_get(feat, "extendedProperties");
+        jval *dfl = ep ? jobj_get(ep, "dflight") : NULL;
+        const char *srccol = map_source_color(jstr(jobj_get(dfl, "color")));
         jval *geom = jobj_get(feat, "geometry");
         for (size_t v = 0; v < jarr_len(geom); v++) {
             jval *vol  = jarr_at(geom, v);
@@ -425,11 +496,18 @@ char *build_map_html(size_t *out_len) {
             double lower = jnum(jobj_get(vol, "lowerLimit"));
             const char *vref = jstr(jobj_get(vol, "lowerVerticalReference"));
             if (nz == cap) { cap *= 2; zs = realloc(zs, cap * sizeof(zone_t)); }
+            double radius = 0;
+            jval *ext = jobj_get(hp, "extent");
+            if (ext) {
+                const char *st = jstr(jobj_get(ext, "subType"));
+                if (st && strcmp(st, "Circle") == 0) radius = jnum(jobj_get(ext, "radius"));
+            }
             zs[nz].geom  = hp;
             zs[nz].lower = lower;
             zs[nz].vref  = vref ? vref : "";
             zs[nz].name  = name ? name : "Unnamed zone";
-            zs[nz].color = get_color(lower, vref);
+            zs[nz].color = srccol ? srccol : get_color(lower, vref);
+            zs[nz].radius = radius;
             nz++;
             double cx, cy, ar;
             if (geom_centroid(hp, &cx, &cy, &ar)) { A += ar; Mx += cx * ar; My += cy * ar; }
@@ -480,6 +558,8 @@ char *build_map_html(size_t *out_len) {
         json_write_string(f, zs[i].vref, strlen(zs[i].vref));
         fputs(",\"name\":", f);
         json_write_string(f, zs[i].name, strlen(zs[i].name));
+        fputs(",\"radius\":", f);
+        w_float(f, zs[i].radius);
         fputc('}', f);
     }
     fputs("];\n", f);
@@ -493,9 +573,15 @@ char *build_map_html(size_t *out_len) {
 "var _th=null;\n"
 "zones.forEach(function(z){\n"
 "  var lbl=z.name+' \\u2013 Lower '+z.lower+' '+z.vref;\n"
-"  L.geoJSON(z.geometry,{style:function(){"
-"return{color:z.color,fillColor:z.color,weight:2,fillOpacity:0.45};}})\n"
-"   .on('mouseover',function(e){"
+"  var sty={color:z.color,fillColor:z.color,weight:2,fillOpacity:0.45};\n"
+"  var layer;\n"
+"  if(z.radius>0&&z.geometry.type==='Point'){\n"
+"    var c=z.geometry.coordinates;\n"
+"    layer=L.circle([c[1],c[0]],Object.assign({radius:z.radius},sty));\n"
+"  } else {\n"
+"    layer=L.geoJSON(z.geometry,{style:function(){return sty;}});\n"
+"  }\n"
+"  layer.on('mouseover',function(e){"
 "if(_th){clearTimeout(_th);_th=null;}"
 "tip.setContent(lbl).setLatLng(e.latlng).addTo(map);})\n"
 "   .on('mousemove',function(e){tip.setLatLng(e.latlng);})\n"
@@ -563,6 +649,8 @@ static jval *vol_from_ed318(jval *g) {
     jval *hp    = json_new_object();
     json_object_set(hp, "type",        jobj_get(g, "type"));
     json_object_set(hp, "coordinates", jobj_get(g, "coordinates"));
+    jval *ext = jobj_get(g, "extent");   /* ED-318 Circle: Point + {subType,radius} */
+    if (ext) json_object_set(hp, "extent", ext);
     jval *vol = json_new_object();
     json_object_set(vol, "horizontalProjection",   hp);
     json_object_set(vol, "lowerLimit",             jobj_get(layer, "lower"));
@@ -599,6 +687,10 @@ static jval *feature_from_ed318(jval *f) {
         if ((v = loc_lang(src))) json_object_set(out, "messageLang", v);
     }
 
+    /* ED-318 additions absent from ED-269: kept verbatim and re-emitted as-is. */
+    if ((v = jobj_get(props, "dataSource")))         json_object_set(out, "dataSource",         v);
+    if ((v = jobj_get(props, "extendedProperties"))) json_object_set(out, "extendedProperties", v);
+
     jval *za = jobj_get(props, "zoneAuthority");
     if (za && za->type == J_ARR) {
         jval *zout = json_new_array();
@@ -611,11 +703,13 @@ static jval *feature_from_ed318(jval *f) {
                 jval *lg = loc_lang(nmsrc);
                 if (lg) json_object_set(eo, "nameLang", lg);
             }
-            for (int k = 0; k < 3; k++) {
-                const char *key = (k == 0) ? "email" : (k == 1) ? "phone" : "purpose";
-                jval *kv = jobj_get(e, key);
-                if (kv) json_object_set(eo, key, kv);
+            static const char *zkeys[] = { "email", "phone", "purpose", "siteURL" };
+            for (int k = 0; k < 4; k++) {
+                jval *kv = jobj_get(e, zkeys[k]);
+                if (kv) json_object_set(eo, zkeys[k], kv);
             }
+            jval *svc = jobj_get(e, "service");   /* ED-318: localized service text */
+            if (svc) json_object_set(eo, "service", svc);
             json_array_push(zout, eo);
         }
         json_object_set(out, "zoneAuthority", zout);
@@ -664,6 +758,7 @@ int load_input(const char *path) {
     if (!is318 && jarr_len(feats) > 0 && jobj_get(jarr_at(feats, 0), "properties"))
         is318 = 1;
 
+    g_metadata = NULL;
     if (is318) {
         jval *arr = json_new_array();
         for (size_t i = 0; i < jarr_len(feats); i++)
@@ -671,6 +766,7 @@ int load_input(const char *path) {
         g_features = arr;
         const char *nm = jstr(jobj_get(g_root, "name"));
         if (nm) snprintf(g_base_title, sizeof g_base_title, "%s", nm);
+        g_metadata = jobj_get(g_root, "metadata");   /* keep original header verbatim */
     } else {
         g_features = feats;
         const char *title = jstr(jobj_get(g_root, "title"));

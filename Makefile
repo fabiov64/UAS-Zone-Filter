@@ -13,8 +13,8 @@
 CC      := clang
 CFLAGS  := -O2 -Wall -Wextra -std=gnu11 -fobjc-arc
 LDFLAGS := -framework Cocoa -framework WebKit
-SRC     := main.m json.c core.c
-HDR     := json.h core.h
+SRC     := main.m json.c core.c gzip.c
+HDR     := json.h core.h gzip.h
 
 APP_NAME := UAS Zone Filter
 BIN_NAME := uaszonefilter

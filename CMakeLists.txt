@@ -6,7 +6,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-set(CORE_SRC core.c json.c)
+set(CORE_SRC core.c json.c gzip.c)
 
 # ======================================================================
 # Windows: Win32 + Microsoft Edge WebView2

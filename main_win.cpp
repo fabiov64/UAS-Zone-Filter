@@ -279,10 +279,10 @@ int APIENTRY wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int nCmdShow) {
         ZeroMemory(&ofn, sizeof ofn);
         ofn.lStructSize = sizeof ofn;
         ofn.hwndOwner   = nullptr;
-        ofn.lpstrFilter = L"JSON files\0*.json\0All files\0*.*\0";
+        ofn.lpstrFilter = L"JSON files (*.json, *.json.gz)\0*.json;*.json.gz;*.gz\0All files\0*.*\0";
         ofn.lpstrFile   = file;
         ofn.nMaxFile    = (DWORD)(sizeof(file) / sizeof(file[0]));
-        ofn.lpstrTitle  = L"Select an ED-269 or ED-318 file";
+        ofn.lpstrTitle  = L"Select an ED-269 or ED-318 file (.json or .json.gz)";
         ofn.Flags       = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
         if (!GetOpenFileNameW(&ofn)) return 0;
         std::string p = wide_to_utf8(file);

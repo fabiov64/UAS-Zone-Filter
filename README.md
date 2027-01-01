@@ -57,6 +57,8 @@ automatically on load. The filtered output is **always** in ED-318 format.
 
 1. Opens a **native file picker** to select an ED-269 or ED-318 JSON file
    (Cocoa `NSOpenPanel` on macOS; Win32 `GetOpenFileName` on Windows).
+   Gzip-compressed files (`.json.gz`) are accepted and decompressed
+   automatically on load.
 2. **Automatically detects the format** (ED-318 is a GeoJSON `FeatureCollection`
    with a `properties` object; ED-269 has fields at the top level) and, if ED-318,
    normalises it internally so that all subsequent steps are identical for both
@@ -172,7 +174,7 @@ and produce either (or both) architectures.
 
 | Component | What / where | Notes |
 |---|---|---|
-| **Visual Studio 2022 or 2027 Community** | [visualstudio.microsoft.com](https://visualstudio.microsoft.com/) | Free. During install select the **”Desktop development with C++”** workload. |
+| **Visual Studio 2022 or 2026 Community** | [visualstudio.microsoft.com](https://visualstudio.microsoft.com/) | Free. During install select the **”Desktop development with C++”** workload. |
 | ↳ *MSVC build tools (x64/x86)* | VS Installer component | Included in the C++ workload; builds the x64 target. |
 | ↳ *MSVC — ARM64/ARM64EC build tools* | VS Installer → *Individual components* | **Add manually**; required for the ARM64 target. |
 | ↳ *Windows 11 SDK* | VS Installer component | Included in the C++ workload (Win32 + headers). |
@@ -183,7 +185,7 @@ and produce either (or both) architectures.
 | **Git for Windows** *(optional)* | [git-scm.com](https://git-scm.com/download/win) | To clone the repository. |
 
 > **Alternative without Visual Studio**: install **Build Tools for Visual Studio
-> 2022** or **2027** (the command-line-only package, also free) with the same C++ /
+> 2022** or **2026** (the command-line-only package, also free) with the same C++ /
 > ARM64 / Windows SDK components, plus a standalone **CMake**. Everything below
 > works from a *Developer Command Prompt / PowerShell for VS*.
 
@@ -203,7 +205,7 @@ You can also pin a specific SDK version with `-DWEBVIEW2_VERSION=1.0.2792.45`.
 
 ### Build commands
 
-Open a **Developer PowerShell for VS 2022** (or VS 2027) in the project folder.
+Open a **Developer PowerShell for VS 2022** (or VS 2026) in the project folder.
 
 **x64 — Visual Studio 2022:**
 ```powershell
@@ -212,9 +214,9 @@ cmake --build build_Win_x64 --config Release
 # -> build_Win_x64\Release\UASZoneFilter.exe
 ```
 
-**x64 — Visual Studio 2027:**
+**x64 — Visual Studio 2026:**
 ```powershell
-cmake -S . -B build_Win_x64 -G "Visual Studio 18 2027" -A x64
+cmake -S . -B build_Win_x64 -G "Visual Studio 18 2026" -A x64
 cmake --build build_Win_x64 --config Release
 # -> build_Win_x64\Release\UASZoneFilter.exe
 ```
@@ -226,9 +228,9 @@ cmake --build build_Win_ARM64 --config Release
 # -> build_Win_ARM64\Release\UASZoneFilter.exe
 ```
 
-**ARM64 — Visual Studio 2027:**
+**ARM64 — Visual Studio 2026:**
 ```powershell
-cmake -S . -B build_Win_ARM64 -G "Visual Studio 18 2027" -A ARM64
+cmake -S . -B build_Win_ARM64 -G "Visual Studio 18 2026" -A ARM64
 cmake --build build_Win_ARM64 --config Release
 # -> build_Win_ARM64\Release\UASZoneFilter.exe
 ```
@@ -250,30 +252,33 @@ The headless modes work the same as on macOS, from a terminal:
 **Windows**: Double-click **UASZoneFilter.exe** (in `build_Win_x64\` or `build_Win_ARM64\`).
 
 On both platforms the native file picker appears → select an ED-269 or ED-318
-JSON file → the window opens with the map → click the **circle icon** in the
-top-left toolbar, click to place the centre and drag to set the radius →
+file (plain `.json` or gzip-compressed `.json.gz`) → the window opens with the
+map → click the **circle icon** in the top-left toolbar, click to place the
+centre and drag to set the radius →
 **💾 Save** writes `filtered.json` (ED-318) **in the same folder as the input file**.
 
 ### CLI with an explicit file path (skips the file picker)
 
-Accepts both ED-269 and ED-318:
+Accepts both ED-269 and ED-318, plain or gzip-compressed (`.json.gz`):
 
 **macOS:**
 ```bash
 ./build_MacOS/uaszonefilter path/to/zones_ED269.json
 ./build_MacOS/uaszonefilter path/to/zones_ED318.json
+./build_MacOS/uaszonefilter path/to/zones_ED318.json.gz   # gzip-compressed
 ```
 
 **Windows:**
 ```powershell
 .\build_Win_x64\UASZoneFilter.exe path\to\zones_ED269.json
 .\build_Win_x64\UASZoneFilter.exe path\to\zones_ED318.json
+.\build_Win_x64\UASZoneFilter.exe path\to\zones_ED318.json.gz   # gzip-compressed
 ```
 
 ### Headless conversion to ED-318 (no GUI)
 
-Input can be ED-269 or ED-318 (ED-318 → ED-318 acts as a round-trip /
-normalisation pass):
+Input can be ED-269 or ED-318, plain or gzip-compressed (ED-318 → ED-318 acts as
+a round-trip / normalisation pass):
 
 **macOS:**
 ```bash
@@ -313,6 +318,10 @@ The input format is detected automatically:
   map, filter, and output are identical for both formats.
 - **ED-269** — zone fields are at the top level of each feature.
 
+Input may be either plain JSON or **gzip-compressed** (`.json.gz`): compressed
+files are decompressed transparently on load (in all modes, including the
+headless `--convert`/`--filter`), so any accepted format also works gzipped.
+
 The output is **always** ED-318. The ED-269 → ED-318 mapping (identical to the
 Python version, validated against the reference file) is:
 
@@ -326,8 +335,14 @@ Python version, validated against the reference file) is:
 | `restriction` (e.g. PROHIBITED, CONDITIONAL, REQ_AUTHORISATION) | `properties.type` (same value; `REQ_AUTHORISATION`→`REQ_AUTHORIZATION`, defaults to `"CONDITIONAL"` if absent) |
 | `reason` | `properties.reason` (unchanged) |
 | `otherReasonInfo` / `message` (if non-empty) | `[{text}]` (`lang` included only if present in the input) |
-| `zoneAuthority[]` | same, but without `service`/`contactName`; `email`/`phone`/`purpose` only if populated |
+| `zoneAuthority[]` | same; `email`/`phone`/`purpose`/`siteURL` and `service` carried through when present |
 | `applicability[]` with dates (permanent=NO) | `properties.limitedApplicability:[{startDateTime,endDateTime}]` (the `Z` suffix is preserved) |
+
+When the input is already **ED-318**, fields that have no ED-269 equivalent are
+preserved verbatim on the round-trip: `properties.dataSource`,
+`properties.extendedProperties` (incl. the D-Flight `color`, reused for map
+rendering), circular zones encoded as `Point` + `extent:{subType:"Circle",radius}`,
+and the original top-level `name` (with `" - filtered"` appended) and `metadata`.
 
 ---
 
@@ -376,11 +391,12 @@ still runs normally from Finder).
 ```
 UAS Zone Filter/
 ├── core.c / core.h    portable logic (no UI): geodesy, filter,
-│                      ED-318 conversion, Leaflet map generation
+│                      ED-318 conversion and round-trip, Leaflet map generation
 ├── main.m             macOS front-end: file picker, Cocoa/WKWebView window
 ├── main_win.cpp       Windows front-end: Win32 window + WebView2
 ├── app.manifest       Windows manifest (UTF-8 code page, DPI awareness)
 ├── json.c / json.h    hand-written JSON parser and serialiser
+├── gzip.c / gzip.h    self-contained gzip/DEFLATE decompressor (opens .json.gz)
 ├── Info.plist         macOS .app bundle manifest
 ├── Makefile           macOS binary build and .app assembly
 ├── CMakeLists.txt     cross-platform build (Windows x64/ARM64, macOS)

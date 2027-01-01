@@ -124,14 +124,14 @@ void show_error(const char *msg) {
     /* No path argument: show a native Open panel. */
     if (!inpath[0]) {
         NSOpenPanel *panel = [NSOpenPanel openPanel];
-        panel.message  = @"Select an ED-269 or ED-318 file";
+        panel.message  = @"Select an ED-269 or ED-318 file (.json or .json.gz)";
         panel.prompt   = @"Open";
         panel.canChooseFiles       = YES;
         panel.canChooseDirectories = NO;
         panel.allowsMultipleSelection = NO;
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
-        panel.allowedFileTypes = @[@"json"];
+        panel.allowedFileTypes = @[@"json", @"gz"];
 #pragma clang diagnostic pop
         if ([panel runModal] != NSModalResponseOK || !panel.URL) {
             [NSApp terminate:nil];

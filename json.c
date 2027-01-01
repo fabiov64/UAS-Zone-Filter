@@ -1,4 +1,5 @@
 #include "json.h"
+#include "gzip.h"
 #include <stdlib.h>
 #include <string.h>
 #include <setjmp.h>
@@ -238,6 +239,21 @@ jval *json_parse_file(const char *path, char **psrc, char *errbuf, size_t errsz)
     size_t rd = fread(buf, 1, (size_t)sz, f);
     fclose(f);
     buf[rd] = 0;
+
+    /* Transparently decompress gzip input (.json.gz), like the Android build. */
+    if (gz_is_gzip((const unsigned char *)buf, rd)) {
+        char  *dec = NULL;
+        size_t declen = 0;
+        if (!gz_inflate((const unsigned char *)buf, rd, &dec, &declen)) {
+            free(buf);
+            if (errbuf) snprintf(errbuf, errsz, "cannot decompress %s", path);
+            return NULL;
+        }
+        free(buf);
+        buf = dec;
+        rd  = declen;
+    }
+
     jval *v = json_parse(buf, rd, errbuf, errsz);
     if (!v) { free(buf); return NULL; }
     *psrc = buf;
