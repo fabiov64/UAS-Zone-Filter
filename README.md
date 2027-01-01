@@ -1,4 +1,4 @@
-# UAS Zone Filter — native macOS & Windows app
+# UAS Zone Filter — native macOS, Windows & Android app
 
 ![icon preview](icon/AppIcon.iconset/icon_256x256.png)
 
@@ -38,7 +38,15 @@ imports in seconds into the DJI app, and keeps the map fast and readable.
 > authorities. However, it has only been tested with files from D-Flight (Italy)
 > and is provided without any guarantee of correctness for other datasets.
 
+The Android version targets the **DJI RC Pro 2** remote controller (Snapdragon
+888, ARM64, Android 13) and can be used **entirely on the controller itself** —
+no PC or phone required. The RC Pro 2 ships with Firefox, which is sufficient to
+download the zone file from the D-Flight portal, and the app writes `filtered.json`
+directly to the Downloads folder where DJI Fly can import it.
+
 ### Typical workflow
+
+#### macOS / Windows
 
 1. Download the latest ED-269 file from the D-Flight portal.
 2. Open the program and load the downloaded file.
@@ -48,6 +56,23 @@ imports in seconds into the DJI app, and keeps the map fast and readable.
 4. Save the resulting `filtered.json` file.
 5. Import `filtered.json` into DJI Fly / DJI GO 4 before heading out.
 
+#### Android (DJI RC Pro 2)
+
+All steps can be performed entirely on the controller — no PC required.
+
+1. On the RC Pro 2, open **Firefox** and navigate to the D-Flight portal.
+   Download the national UAS zone file (`.json.gz`). Firefox saves it
+   automatically to the **Downloads** folder.
+2. Open **UAS Zone Filter** on the controller.
+3. Tap **Open ED-269 / ED-318 file** and select the downloaded `.json.gz` file
+   from Downloads. The app decompresses it automatically — no manual extraction
+   needed.
+4. Tap the **circle icon** in the map toolbar, tap to place the centre, drag to
+   set the radius around your planned operating area.
+5. Tap **💾 Save** — `filtered.json` is written directly to the **Downloads**
+   folder, overwriting any previous version.
+6. Switch to **DJI Fly** and import `filtered.json` before flying.
+
 ---
 
 The app accepts both **ED-269** and **ED-318** input files: the format is detected
@@ -56,22 +81,25 @@ automatically on load. The filtered output is **always** in ED-318 format.
 ## What it does
 
 1. Opens a **native file picker** to select an ED-269 or ED-318 JSON file
-   (Cocoa `NSOpenPanel` on macOS; Win32 `GetOpenFileName` on Windows).
+   (Cocoa `NSOpenPanel` on macOS; Win32 `GetOpenFileName` on Windows;
+   Android Storage Access Framework on Android).
    Gzip-compressed files (`.json.gz`) are accepted and decompressed
-   automatically on load.
+   automatically on load — by the built-in `gzip.c` module on macOS and Windows;
+   by Java's `GZIPInputStream` on Android, before the file is handed to the C layer.
 2. **Automatically detects the format** (ED-318 is a GeoJSON `FeatureCollection`
    with a `properties` object; ED-269 has fields at the top level) and, if ED-318,
    normalises it internally so that all subsequent steps are identical for both
    formats.
 3. Opens a **native window** with an embedded interactive Leaflet map
    (no external browser, no HTTP server) — Cocoa/WKWebView on macOS,
-   Win32/WebView2 on Windows.
+   Win32/WebView2 on Windows, `WebView` inside a Kotlin `Activity` on Android.
 4. Displays **all** UAS zones on the map, colour-coded by minimum altitude.
-5. The user draws a **circle** by clicking the **circle icon** in the drawing
-   toolbar (top-left of the map), clicking on the map to place the centre,
-   and dragging outward to set the radius. Clicking **💾 Save** then selects the
-   zones whose **centroid** lies within the geodetic radius and writes the result
-   to `filtered.json` in **ED-318 format**.
+5. The user draws a **circle** by clicking (or tapping) the **circle icon** in
+   the drawing toolbar (top-left of the map), then clicking/tapping to place the
+   centre and dragging outward to set the radius. Clicking/tapping **💾 Save**
+   then selects the zones whose **centroid** lies within the geodetic radius and
+   writes the result to `filtered.json` in **ED-318 format** — in the same folder
+   as the input file on macOS and Windows; in the **Downloads** folder on Android.
 6. **🔄 Reset** clears the filter; **❌ Quit** closes the window and exits.
 
 ---
@@ -95,6 +123,31 @@ automatically on load. The filtered output is **always** in ED-318 format.
 - To **build** from source, see
   [Building on Windows 11](#building-on-windows-11) below for the full list of
   (all free) development components.
+
+### Android
+
+| Tool | Version | Purpose |
+|---|---|---|
+| **Android Studio** | Hedgehog 2023.1.1 or later | IDE, project sync, APK build |
+| **Android SDK — platform 34** | API 34 (Android 14) | Compile-time SDK |
+| **Android NDK** | r25c or later | Compile the C core via JNI |
+| **CMake** | 3.22.1 or later | NDK build system |
+| **Gradle** | 8.6 (via wrapper) | Build automation — downloaded automatically |
+| **JDK** | 17 or later | Kotlin/Java compilation — bundled with Android Studio |
+
+Install NDK and CMake via **Android Studio → Settings → Languages & Frameworks →
+Android SDK → SDK Tools**:
+
+- `NDK (Side by side)` — version 25 or later
+- `CMake` — version 3.22.1 or later
+
+Minimum runtime requirements:
+
+| Property | Value |
+|---|---|
+| Android version | 10 (API 29) |
+| Architecture | arm64-v8a |
+| Internet | Required for the OpenStreetMap tile layer |
 
 ---
 
@@ -136,9 +189,33 @@ Pre-built executables are available for both x64 and ARM64:
 > Windows versions download it from the
 > [Microsoft WebView2 page](https://developer.microsoft.com/microsoft-edge/webview2/).
 
+### Android (DJI RC Pro 2)
+
+The pre-built APK is in `Build_Android/`. The DJI RC Pro 2 supports sideloading.
+
+#### Via ADB (recommended)
+
+1. Enable **Developer options**: Settings → About → tap *Build number* seven
+   times.
+2. Enable **USB debugging** in Developer options.
+3. Connect the RC Pro 2 to your computer via USB-C.
+4. Run:
+   ```bash
+   adb install "Build_Android/UAS Zone Filter.apk"
+   ```
+
+#### Via USB storage
+
+1. Copy the APK from `Build_Android/` to a USB drive (FAT32).
+2. Plug the drive into the RC Pro 2.
+3. Open the RC Pro 2 file manager, navigate to the APK and tap to install.
+4. If prompted, enable **Install from unknown sources** in Settings → Security.
+
 ---
 
-## Building and running (macOS)
+## Building and running
+
+### macOS
 
 ```bash
 make          # produces "build_MacOS/UAS Zone Filter.app" (launchable .app bundle)
@@ -158,6 +235,66 @@ Available targets:
 The finished app is at `build_MacOS/UAS Zone Filter.app`: **double-click it in
 Finder** to launch.
 
+### Android
+
+The Android project root is `android/`. Run all Gradle commands from inside that
+directory (or open `android/` as the project root in Android Studio).
+
+#### First-time setup (Gradle wrapper)
+
+The Gradle wrapper requires `gradle/wrapper/gradle-wrapper.jar`. This binary
+is not included in the repository. Generate it once:
+
+**Option A — Android Studio (recommended)**
+Open `android/` in Android Studio; it detects the missing wrapper and generates
+it automatically.
+
+**Option B — command line** (requires a local Gradle ≥ 8.6 installation)
+```bash
+cd android
+gradle wrapper --gradle-version 8.6
+```
+
+#### Debug APK
+
+```bash
+cd android
+./gradlew assembleDebug
+# → app/build/outputs/apk/debug/app-debug.apk
+```
+
+#### Release APK (signed)
+
+**Step 1 — create a keystore** (once only):
+```bash
+keytool -genkey -v \
+  -keystore ~/uaszonefilter.keystore \
+  -alias uaszonefilter \
+  -keyalg RSA -keysize 2048 \
+  -validity 10000
+```
+
+**Step 2 — create `~/.gradle/uaszonefilter.properties`** (outside the repo):
+```properties
+KEYSTORE_FILE=/Users/<you>/uaszonefilter.keystore
+KEYSTORE_PASSWORD=your_keystore_password
+KEY_ALIAS=uaszonefilter
+KEY_PASSWORD=your_key_password
+```
+
+**Step 3 — build**:
+```bash
+cd android
+./gradlew assembleRelease
+# → app/build/outputs/apk/release/app-release.apk
+```
+
+**From Android Studio**: **Build → Generate Signed App Bundle / APK… → APK**,
+select (or create) the keystore, choose the **release** variant, click
+**Finish**. The signed APK path appears in the notification at the bottom right.
+
+Copy the resulting APK to `Build_Android/` for distribution.
+
 ---
 
 ## Building on Windows 11
@@ -174,7 +311,7 @@ and produce either (or both) architectures.
 
 | Component | What / where | Notes |
 |---|---|---|
-| **Visual Studio 2022 or 2026 Community** | [visualstudio.microsoft.com](https://visualstudio.microsoft.com/) | Free. During install select the **”Desktop development with C++”** workload. |
+| **Visual Studio 2022 or 2026 Community** | [visualstudio.microsoft.com](https://visualstudio.microsoft.com/) | Free. During install select the **"Desktop development with C++"** workload. |
 | ↳ *MSVC build tools (x64/x86)* | VS Installer component | Included in the C++ workload; builds the x64 target. |
 | ↳ *MSVC — ARM64/ARM64EC build tools* | VS Installer → *Individual components* | **Add manually**; required for the ARM64 target. |
 | ↳ *Windows 11 SDK* | VS Installer component | Included in the C++ workload (Win32 + headers). |
@@ -257,6 +394,12 @@ map → click the **circle icon** in the top-left toolbar, click to place the
 centre and drag to set the radius →
 **💾 Save** writes `filtered.json` (ED-318) **in the same folder as the input file**.
 
+**Android**: Launch **UAS Zone Filter** on the device → tap **Open ED-269 / ED-318
+file** and select the zone file (plain `.json` or `.json.gz`) from the system file
+picker → the map opens → tap the **circle icon**, tap to place the centre and drag
+to set the radius → tap **💾 Save** to write `filtered.json` to the **Downloads**
+folder.
+
 ### CLI with an explicit file path (skips the file picker)
 
 Accepts both ED-269 and ED-318, plain or gzip-compressed (`.json.gz`):
@@ -275,6 +418,8 @@ Accepts both ED-269 and ED-318, plain or gzip-compressed (`.json.gz`):
 .\build_Win_x64\UASZoneFilter.exe path\to\zones_ED318.json.gz   # gzip-compressed
 ```
 
+> **Android**: CLI mode is not available on Android. Use the interactive GUI.
+
 ### Headless conversion to ED-318 (no GUI)
 
 Input can be ED-269 or ED-318, plain or gzip-compressed (ED-318 → ED-318 acts as
@@ -292,6 +437,8 @@ make convert IN=../ED-269.json OUT=/tmp/out.json
 .\build_Win_x64\UASZoneFilter.exe --convert input.json output_ED318.json
 ```
 
+> **Android**: headless conversion is not available on Android.
+
 ### Filter test (diagnostics)
 
 Prints the identifiers of zones selected for a given circle (input can be ED-269
@@ -307,6 +454,8 @@ or ED-318):
 .\build_Win_x64\UASZoneFilter.exe --filter zones.json <lat> <lon> <radius_m>
 ```
 
+> **Android**: filter diagnostics mode is not available on Android.
+
 ---
 
 ## Input formats and ED-318 output
@@ -321,6 +470,10 @@ The input format is detected automatically:
 Input may be either plain JSON or **gzip-compressed** (`.json.gz`): compressed
 files are decompressed transparently on load (in all modes, including the
 headless `--convert`/`--filter`), so any accepted format also works gzipped.
+
+> **Android**: `.json.gz` decompression is handled in Java (`GZIPInputStream`)
+> before the file is passed to the C layer. The `gzip.c` module is not compiled
+> into the Android build.
 
 The output is **always** ED-318. The ED-269 → ED-318 mapping (identical to the
 Python version, validated against the reference file) is:
@@ -354,6 +507,18 @@ and the original top-level `name` (with `" - filtered"` appended) and `metadata`
   browser. The HTML buttons talk to native code through a small `uasPost()`
   bridge that uses `window.webkit.messageHandlers.*` on macOS and
   `window.chrome.webview.postMessage(...)` on Windows.
+- **Android**: the UI is a Kotlin `Activity` with an embedded `WebView`. The
+  same `uasPost()` bridge is extended at runtime: after each page load,
+  `MainActivity` injects a JavaScript snippet that overrides `uasPost` to call
+  `window.AndroidBridge.postMessage(...)`, routing **💾 Save**, **🔄 Reset**, and
+  **❌ Quit** button events to the `AndroidBridge` inner class annotated with
+  `@JavascriptInterface`. The JNI layer is in `native_bridge.c`. Map HTML is
+  written directly to `cacheDir` by `nativeWriteMapHtml()` in C to avoid passing
+  100+ MB strings across the JNI boundary. Leaflet 1.9.4 and Leaflet.Draw 1.0.4
+  (JS, CSS, spritesheet images) are downloaded from `unpkg.com` once at build time
+  by a Gradle task and bundled inside the APK as assets; at runtime they are loaded
+  via `file://` URL — no CDN dependency at runtime (tile images still require
+  internet access).
 - **Geodetic distance**: Vincenty inverse formula on the WGS-84 ellipsoid.
   Matches `pyproj.Geod(ellps="WGS84").inv()` to sub-millimetre accuracy at
   these ranges.
@@ -362,6 +527,15 @@ and the original top-level `name` (with `" - filtered"` appended) and `metadata`
   clause in the Python version.
 - **Number fidelity**: coordinates from the input JSON are re-emitted verbatim
   (same text), so the output introduces no rounding errors.
+
+---
+
+## Permissions (Android)
+
+| Permission | Reason |
+|---|---|
+| `INTERNET` | OpenStreetMap tile layer in the Leaflet map |
+| `MANAGE_EXTERNAL_STORAGE` | Write `filtered.json` to Downloads, overwriting the previous version without MediaStore name-collision issues. Requested the first time you tap **💾 Save**. |
 
 ---
 
@@ -390,22 +564,35 @@ still runs normally from Finder).
 
 ```
 UAS Zone Filter/
-├── core.c / core.h    portable logic (no UI): geodesy, filter,
-│                      ED-318 conversion and round-trip, Leaflet map generation
+├── core.c / core.h    shared portable logic (macOS, Windows, Android)
 ├── main.m             macOS front-end: file picker, Cocoa/WKWebView window
 ├── main_win.cpp       Windows front-end: Win32 window + WebView2
 ├── app.manifest       Windows manifest (UTF-8 code page, DPI awareness)
-├── json.c / json.h    hand-written JSON parser and serialiser
-├── gzip.c / gzip.h    self-contained gzip/DEFLATE decompressor (opens .json.gz)
+├── json.c / json.h    JSON parser/serialiser (shared; gzip path excluded on Android via #ifndef __ANDROID__)
+├── gzip.c / gzip.h    self-contained gzip/DEFLATE decompressor (desktop only)
 ├── Info.plist         macOS .app bundle manifest
-├── Makefile           macOS binary build and .app assembly
-├── CMakeLists.txt     cross-platform build (Windows x64/ARM64, macOS)
+├── Makefile           macOS build
+├── CMakeLists.txt     desktop build (Windows x64/ARM64, macOS)
 ├── AppIcon.icns       app icon (macOS)
 ├── icon/
-│   ├── make_icon.py  icon generator (numpy + stdlib PNG)
-│   ├── AppIcon.iconset/   PNGs at all required sizes (16→1024, with @2x)
-│   └── icon-preview.png   1024×1024 preview
-├── build_MacOS/       macOS build output (binary + .dmg)
+│   ├── make_icon.py
+│   ├── AppIcon.iconset/
+│   └── icon-preview.png
+├── android/           Android project (Kotlin + JNI, targets DJI RC Pro 2)
+│   ├── app/src/main/
+│   │   ├── cpp/
+│   │   │   ├── CMakeLists.txt     (references core.c / json.c from root)
+│   │   │   └── native_bridge.c    JNI wrapper
+│   │   ├── java/com/uaszonefilter/
+│   │   │   ├── MainActivity.kt
+│   │   │   └── NativeBridge.kt
+│   │   ├── assets/                Leaflet JS/CSS/images bundled at build time
+│   │   └── res/                   launcher icons, layout, strings
+│   ├── build.gradle.kts
+│   ├── settings.gradle.kts
+│   └── gradle.properties
+├── build_MacOS/       macOS build output (.app, .dmg)
 ├── build_Win_x64/     Windows x64 build output (.exe)
-└── build_Win_ARM64/   Windows ARM64 build output (.exe)
+├── build_Win_ARM64/   Windows ARM64 build output (.exe)
+└── Build_Android/     Android distribution APK (.apk)
 ```

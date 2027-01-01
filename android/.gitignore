@@ -1,0 +1,19 @@
+local.properties
+*.iml
+.gradle/
+.idea/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# Gradle generated
+gradle/gradle-daemon-jvm.properties
+
+
+# macOS
+.DS_Store
+

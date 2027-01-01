@@ -28,5 +28,22 @@ packages/
 !build_Win_x64/UASZoneFilter.exe
 !build_Win_ARM64/UASZoneFilter.exe
 
+# Android build artefacts
+android/.gradle/
+android/.idea/
+android/app/build/
+android/.externalNativeBuild/
+android/.cxx/
+android/local.properties
+android/captures/
+android/gradle/gradle-daemon-jvm.properties
+*.iml
+*.apk
+*.aab
+
+# Build_Android: ignore everything except the distributed APK
+Build_Android/*
+!Build_Android/*.apk
+
 # misc
 .DS_Store

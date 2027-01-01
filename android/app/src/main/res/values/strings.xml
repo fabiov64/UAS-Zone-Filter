@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">UAS Zone Filter</string>
+    <string name="open_file">Open ED-269 / ED-318 file</string>
+    <string name="welcome_text">Select an ED-269 or ED-318 JSON file from D-Flight\nto filter UAS zones for your area of operation.</string>
+    <string name="save_filtered">Save filtered.json</string>
+    <string name="quit_confirm">What would you like to do?</string>
+    <string name="quit_new_file">Open a different file</string>
+    <string name="quit_close_app">Close app</string>
+    <string name="error_reading_file">Error reading file: %1$s</string>
+    <string name="error_save_file">Failed to write filtered.json</string>
+    <string name="saved_to_downloads">filtered.json salvato nella cartella Download</string>
+    <string name="storage_permission_request">Autorizza la gestione di tutti i file, poi salva di nuovo.</string>
+</resources>
