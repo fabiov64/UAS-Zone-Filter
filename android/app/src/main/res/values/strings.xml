@@ -9,6 +9,6 @@
     <string name="quit_close_app">Close app</string>
     <string name="error_reading_file">Error reading file: %1$s</string>
     <string name="error_save_file">Failed to write filtered.json</string>
-    <string name="saved_to_downloads">filtered.json salvato nella cartella Download</string>
-    <string name="storage_permission_request">Autorizza la gestione di tutti i file, poi salva di nuovo.</string>
+    <string name="saved_to_downloads">filtered.json saved to folder Download</string>
+    <string name="storage_permission_request">Allow access to manage all files, then save again</string>
 </resources>
